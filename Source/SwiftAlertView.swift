@@ -6,25 +6,6 @@
 //  Copyright (c) 2015 Dinh Quan. All rights reserved.
 //
 // This code is distributed under the terms and conditions of the MIT license.
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in
-// all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-// THE SOFTWARE.
-
 
 import UIKit
 
@@ -42,36 +23,34 @@ public class SwiftAlertView: UIView {
         case vertical
     }
 
-    
     // MARK: Public Properties
     
     public weak var delegate: SwiftAlertViewDelegate?
     
-    public var style: Style = .auto { // default is based on system color
+    public var style: Style = .auto {
         didSet {
             updateAlertStyle()
         }
     }
 
-    public var titleLabel: UILabel! // access titleLabel to customize the title font, color
-    public var messageLabel: UILabel! // access messageLabel to customize the message font, color
+    public var titleLabel: UILabel!
+    public var messageLabel: UILabel!
     
     public var backgroundImage: UIImage?
-    // public var backgroundColor: UIColor? // inherits from UIView
     
-    public var cancelButtonIndex = 0 { // default is 0, set this property if you want to change the position of cancel button
+    public var cancelButtonIndex = 0 {
         didSet {
             updateCancelButtonIndex()
         }
     }
-    public var buttonTitleColor = UIColor(red: 0, green: 0.478431, blue: 1, alpha: 1) // to change the title color of all buttons
+    public var buttonTitleColor = UIColor(red: 0, green: 0.478431, blue: 1, alpha: 1)
     public var buttonHeight: CGFloat = 44.0
     
-    public var separatorColor = UIColor(red: 196.0/255, green: 196.0/255, blue: 201.0/255, alpha: 1.0) // to change the separator color
+    public var separatorColor = UIColor(red: 196.0/255, green: 196.0/255, blue: 201.0/255, alpha: 1.0)
     public var isHideSeparator = false
     public var cornerRadius: CGFloat = 12.0
 
-    public var isDismissOnActionButtonClicked = true // default is true, if you want the alert view will not be dismissed when clicking on action buttons, set this property to false
+    public var isDismissOnActionButtonClicked = true
     public var isHighlightOnButtonClicked = true
     public var isDimBackgroundWhenShowing = true
     public var isDismissOnOutsideTapped = false
@@ -97,11 +76,10 @@ public class SwiftAlertView: UIView {
     public var textFieldSpacing: CGFloat = 10.0
     public var isFocusTextFieldWhenShowing = true
     public var isEnabledValidationLabel = false
-    public var validationLabel: UILabel! // access to validation label to customize font, color
+    public var validationLabel: UILabel!
     public var validationLabelTopMargin: CGFloat = 8.0
     public var validationLabelSideMargin: CGFloat = 15.0
 
-    
     // MARK: Constants
     
     private let kSeparatorWidth: CGFloat = 0.5
@@ -168,8 +146,7 @@ public class SwiftAlertView: UIView {
         setUp(contentView: contentView, buttonTitles: buttonTitles)
     }
 
-    public init(nibName: String,
-                buttonTitles: String...) {
+    public init(nibName: String, buttonTitles: String...) {
         super.init(frame: CGRect(x: 0, y: 0, width: kDefaultWidth, height: kDefaultHeight))
         guard let contentView = Bundle.main.loadNibNamed(nibName, owner: nil, options: nil)?.first as? UIView else {
             fatalError("Could not load nib file")
@@ -181,23 +158,23 @@ public class SwiftAlertView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
     
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+    
     // MARK: Public Methods
     
-    // access the buttons to customize their font & color
     public func button(at index: Int) -> UIButton? {
         if index >= 0 && index < buttons.count {
             return buttons[index]
         }
-        
         return nil
     }
     
-    // access the text fields to customize their font & color
     public func textField(at index: Int) -> UITextField? {
         if index >= 0 && index < textFields.count {
             return textFields[index]
         }
-        
         return nil
     }
     
@@ -224,17 +201,25 @@ public class SwiftAlertView: UIView {
     public func show(in view: UIView) {
         layoutElementBeforeShowing()
         
+        NotificationCenter.default.removeObserver(self, name: UIDevice.orientationDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(deviceOrientationDidChange), name: UIDevice.orientationDidChangeNotification, object: nil)
+        
+        // 1. 크기와 중앙 위치 계산
+        bounds = CGRect(x: 0, y: 0, width: viewWidth, height: viewHeight)
+        
+        var targetCenterY = view.bounds.midY
         let isFocusTextField = isFocusTextFieldWhenShowing && !textFields.isEmpty
-        var showY = (view.frame.size.height - viewHeight)/2
         if isFocusTextField {
-            showY -= kMoveUpWithKeyboardDistance
+            targetCenterY -= kMoveUpWithKeyboardDistance
             isMoveUpWithKeyboard = true
         }
         
-        frame = CGRect(x: (view.frame.size.width - viewWidth)/2, y: showY, width: viewWidth, height: viewHeight)
+        // 2. center 좌표로 완벽한 중앙 배치
+        center = CGPoint(x: view.bounds.midX, y: targetCenterY)
 
         if isDimBackgroundWhenShowing {
             dimView = UIView(frame: view.bounds)
+            dimView?.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             if let color = dimBackgroundColor {
                 dimView!.backgroundColor = color
             } else {
@@ -287,7 +272,7 @@ public class SwiftAlertView: UIView {
             }
         case .vertical:
             let tempFrame = frame
-            frame = CGRect(x: frame.origin.x, y: superview!.frame.size.height + 10, width: frame.size.width, height: frame.size.height)
+            frame = CGRect(x: frame.origin.x, y: superview!.bounds.size.height + 10, width: frame.size.width, height: frame.size.height)
 
             UIView.animate(withDuration: appearTime, delay: 0, options: .curveEaseInOut) {
                 self.frame = tempFrame
@@ -299,6 +284,8 @@ public class SwiftAlertView: UIView {
     
     // dismiss the alert view programmatically
     public func dismiss() {
+        NotificationCenter.default.removeObserver(self, name: UIDevice.orientationDidChangeNotification, object: nil)
+        
         self.delegate?.willDismissAlertView?(self)
 
         for textField in textFields {
@@ -335,11 +322,53 @@ public class SwiftAlertView: UIView {
             }
         case .vertical:
             UIView.animate(withDuration: disappearTime, delay: 0.02, options: .curveEaseOut) {
-                self.frame = CGRect(x: self.frame.origin.x, y: self.superview!.frame.size.height + 10, width: self.frame.size.width, height: self.frame.size.height)
+                self.frame = CGRect(x: self.frame.origin.x, y: self.superview!.bounds.size.height + 10, width: self.frame.size.width, height: self.frame.size.height)
             } completion: { _ in
                 self.removeFromSuperview()
                 self.delegate?.didDismissAlertView?(self)
             }
+        }
+    }
+    
+    // MARK: Layout & Rotation Handling
+
+    override public func layoutSubviews() {
+        super.layoutSubviews()
+        if let _ = superview, transform == .identity {
+            repositionAlertView(animated: false)
+        }
+    }
+
+    @objc private func deviceOrientationDidChange() {
+        DispatchQueue.main.async { [weak self] in
+            self?.repositionAlertView(animated: true)
+        }
+    }
+
+    private func repositionAlertView(animated: Bool) {
+        guard let superview = superview else { return }
+
+        let targetWidth = viewWidth > 0 ? viewWidth : bounds.width
+        let targetHeight = viewHeight > 0 ? viewHeight : bounds.height
+
+        var targetCenterY = superview.bounds.midY
+        if isMoveUpWithKeyboard {
+            targetCenterY -= kMoveUpWithKeyboardDistance
+        }
+
+        let targetCenter = CGPoint(x: superview.bounds.midX, y: targetCenterY)
+        let targetBounds = CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight)
+
+        if animated {
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.bounds = targetBounds
+                self.center = targetCenter
+                self.dimView?.frame = superview.bounds
+            }
+        } else {
+            self.bounds = targetBounds
+            self.center = targetCenter
+            self.dimView?.frame = superview.bounds
         }
     }
     
@@ -368,7 +397,6 @@ public class SwiftAlertView: UIView {
         return self
     }
 }
-
 
 // MARK: Private Functions
 
@@ -613,7 +641,6 @@ extension SwiftAlertView {
         }
     }
     
-    
     // MARK: Actions
     
     @objc private func buttonClicked(_ button: UIButton) {
@@ -647,7 +674,6 @@ extension SwiftAlertView {
         onTextChanged?(textField.text, index)
     }
     
-    
     // MARK: Utils
     
     private func labelHeightToFit(_ label: UILabel) {
@@ -660,7 +686,6 @@ extension SwiftAlertView {
         label.frame = frame
     }
 }
-
 
 extension SwiftAlertView {
 
@@ -718,16 +743,15 @@ extension SwiftAlertView {
     }
 }
 
-
 @objc public protocol SwiftAlertViewDelegate : NSObjectProtocol {
 
     @objc optional func alertView(_ alertView: SwiftAlertView, clickedButtonAtIndex buttonIndex: Int)
     
-    @objc optional func willPresentAlertView(_ alertView: SwiftAlertView) // before animation and showing view
-    @objc optional func didPresentAlertView(_ alertView: SwiftAlertView) // after animation
+    @objc optional func willPresentAlertView(_ alertView: SwiftAlertView)
+    @objc optional func didPresentAlertView(_ alertView: SwiftAlertView)
     
-    @objc optional func willDismissAlertView(_ alertView: SwiftAlertView) // before animation and showing view
-    @objc optional func didDismissAlertView(_ alertView: SwiftAlertView) // after animation
+    @objc optional func willDismissAlertView(_ alertView: SwiftAlertView)
+    @objc optional func didDismissAlertView(_ alertView: SwiftAlertView)
 }
 
 extension SwiftAlertView: UITextFieldDelegate {
@@ -781,5 +805,3 @@ extension SwiftAlertView {
         }
     }
 }
-
-
